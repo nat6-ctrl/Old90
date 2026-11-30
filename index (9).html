@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>TV Cable</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.1.5"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #000;
+      overflow: hidden;
+      font-family: 'Courier New', Courier, monospace;
+    }
+
+    #tv-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+
+    #hls-player {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #000;
+    }
+
+    /* Estática ligera compatible con Smart TV */
+    #static-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      pointer-events: none;
+      background-color: #1a1a1a;
+      background-image: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.14) 0px,
+        rgba(0, 0, 0, 0.25) 2px,
+        rgba(255, 255, 255, 0.08) 4px
+      );
+      display: none;
+    }
+
+    #static-layer.active {
+      display: block;
+    }
+
+    #no-signal-msg {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #00ff41;
+      font-size: 28px;
+      font-weight: bold;
+      letter-spacing: 3px;
+      text-shadow: 2px 2px 0 #000;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 12px 24px;
+      border: 2px solid #00ff41;
+    }
+
+    #crt-lines {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 15;
+      pointer-events: none;
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 0, 0, 0.22) 50%
+      );
+      background-size: 100% 4px;
+    }
+
+    /* Contenedor OSD Superior Derecho (Número + Nombre debajo) */
+    #osd-container {
+      position: absolute;
+      top: 40px;
+      right: 45px;
+      z-index: 20;
+      text-align: right;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #osd-container.visible {
+      opacity: 1;
+    }
+
+    #osd-channel {
+      color: #00ff41;
+      font-size: 46px;
+      font-weight: bold;
+      text-shadow: 3px 3px 0 #000, -1px -1px 0 #000;
+      letter-spacing: 3px;
+      line-height: 1.1;
+    }
+
+    #osd-name {
+      color: #00ff41;
+      font-size: 22px;
+      font-weight: bold;
+      text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
+      letter-spacing: 1px;
+      margin-top: 4px;
+      max-width: 75vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #power-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 30;
+      background: #050505;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #power-btn {
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      border: 3px solid #00ff41;
+      background: #000;
+      color: #00ff41;
+      font-family: inherit;
+      font-size: 24px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      cursor: pointer;
+    }
+
+    /* Botones permanentes visibles */
+    #minimal-controls {
+      position: absolute;
+      bottom: 35px;
+      right: 35px;
+      z-index: 25;
+      display: flex;
+      gap: 12px;
+      opacity: 1;
+    }
+
+    .tv-btn {
+      background: rgba(10, 10, 10, 0.9);
+      border: 2px solid #666;
+      color: #fff;
+      padding: 14px 20px;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .tv-btn:hover, .tv-btn:focus {
+      border-color: #00ff41;
+      color: #00ff41;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="tv-screen">
+    <div id="power-overlay">
+      <button id="power-btn" type="button">ON</button>
+    </div>
+
+    <video id="hls-player" playsinline></video>
+
+    <div id="static-layer">
+      <div id="no-signal-msg">SIN SEÑAL</div>
+    </div>
+
+    <div id="crt-lines"></div>
+
+    <div id="osd-container">
+      <div id="osd-channel">CH 001 CL</div>
+      <div id="osd-name">CHILEVISION</div>
+    </div>
+
+    <div id="minimal-controls">
+      <button id="btn-ch-down" class="tv-btn" type="button">CH -</button>
+      <button id="btn-ch-up" class="tv-btn" type="button">CH +</button>
+      <button id="btn-zapping" class="tv-btn" type="button">ZAPPING</button>
+    </div>
+  </div>
+
+  <script>
+    var CANALES = [
+      { numero: "001", lang: "CL", nombre: "CHILEVISION", url: "https://mdstrm.com/live-stream-playlist/57bf686a61ff39e1085d43e1.m3u8" },
+      { numero: "002", lang: "CL", nombre: "CHV NOTICIAS 24/7", url: "https://mdstrm.com/live-stream-playlist/5d88df1a382071636212101a.m3u8" },
+      { numero: "003", lang: "CL", nombre: "UCV TELEVISION", url: "https://unlimited1-cl-isp.dps.live/ucvtv2/ucvtv2.smil/playlist.m3u8" },
+      { numero: "004", lang: "CL", nombre: "24 HORAS TVN", url: "https://mdstrm.com/live-stream-playlist/57d1a22064f5d85712b20dab.m3u8" },
+      { numero: "005", lang: "CL", nombre: "MEGANOTICIAS AHORA", url: "https://mdstrm.com/live-stream-playlist/53d2c1a32640614e62a0e000.m3u8" },
+      { numero: "006", lang: "CL", nombre: "TV+", url: "https://mdstrm.com/live-stream-playlist/5c0e8b19e4c87f3f2d3e6a59.m3u8" },
+      { numero: "007", lang: "CL", nombre: "T13 EN VIVO", url: "https://origin.dpsgo.com/ssai/event/NftPtQS5T_2v21923412/master.m3u8" },
+      { numero: "008", lang: "CL", nombre: "UCHILE TV", url: "https://unlimited1-cl-isp.dps.live/uchiletv/uchiletv.smil/playlist.m3u8" },
+      { numero: "009", lang: "CL", nombre: "BIO BIO TV", url: "https://unlimited1-cl-isp.dps.live/bbtv/bbtv.smil/playlist.m3u8" }
+    ];
+
+    var LISTAS_EXTERNAS = [
+      { lang: "CL", url: "https://iptv-org.github.io/iptv/countries/cl.m3u" },
+      { lang: "ES", url: "https://iptv-org.github.io/iptv/languages/spa.m3u" },
+      { lang: "EN", url: "https://iptv-org.github.io/iptv/languages/eng.m3u" },
+      { lang: "KR", url: "https://iptv-org.github.io/iptv/languages/kor.m3u" }
+    ];
+
+    var indiceActual = 0;
+    var encendido = false;
+    var hlsInstance = null;
+    var osdTimer = null;
+    var zappingActivo = false;
+    var zappingTimer = null;
+    var bufferDigitos = "";
+    var digitoTimer = null;
+
+    var esSamsungTV = /Tizen|SMART-TV|Samsung/i.test(navigator.userAgent);
+
+    var videoEl = document.getElementById("hls-player");
+    var staticLayer = document.getElementById("static-layer");
+    var noSignalMsg = document.getElementById("no-signal-msg");
+    var osdContainer = document.getElementById("osd-container");
+    var osdEl = document.getElementById("osd-channel");
+    var osdNameEl = document.getElementById("osd-name");
+
+    function formatearNumero(n) {
+      var s = String(n);
+      while (s.length < 3) s = "0" + s;
+      return s;
+    }
+
+    function mostrarOSD(textoCanal, textoNombre) {
+      osdEl.textContent = textoCanal;
+      osdNameEl.textContent = textoNombre || "";
+      osdContainer.classList.add("visible");
+      if (osdTimer) clearTimeout(osdTimer);
+      osdTimer = setTimeout(function() {
+        osdContainer.classList.remove("visible");
+      }, 4500);
+    }
+
+    function mostrarEstatica(conMensaje, textoMensaje) {
+      staticLayer.classList.add("active");
+      noSignalMsg.textContent = textoMensaje || "SIN SEÑAL";
+      noSignalMsg.style.display = conMensaje ? "block" : "none";
+    }
+
+    function ocultarEstatica() {
+      staticLayer.classList.remove("active");
+    }
+
+    function manejarFalloDeSenal() {
+      if (zappingActivo) {
+        if (zappingTimer) clearTimeout(zappingTimer);
+        indiceActual = (indiceActual + 1) % CANALES.length;
+        sintonizar(indiceActual);
+      } else {
+        mostrarEstatica(true, "SIN SEÑAL");
+      }
+    }
+
+    function sintonizar(indice, numVacio) {
+      if (zappingTimer) clearTimeout(zappingTimer);
+
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+
+      videoEl.pause();
+      videoEl.removeAttribute("src");
+      videoEl.load();
+
+      if (numVacio) {
+        zappingActivo = false;
+        mostrarOSD("CH " + numVacio, "FRECUENCIA VACIA");
+        mostrarEstatica(true, "SIN SEÑAL");
+        return;
+      }
+
+      var canal = CANALES[indice];
+      mostrarOSD(
+        "CH " + canal.numero + " " + canal.lang,
+        canal.nombre || "SEÑAL ABIERTA"
+      );
+      mostrarEstatica(zappingActivo, zappingActivo ? "BUSCANDO SEÑAL..." : "");
+
+      if (zappingActivo) {
+        zappingTimer = setTimeout(function() {
+          manejarFalloDeSenal();
+        }, 4500);
+      }
+
+      if (esSamsungTV || videoEl.canPlayType("application/vnd.apple.mpegurl")) {
+        videoEl.src = canal.url;
+        var playPromise = videoEl.play();
+        if (playPromise && playPromise.catch) {
+          playPromise.catch(function() {
+            manejarFalloDeSenal();
+          });
+        }
+      } else if (window.Hls && Hls.isSupported()) {
+        hlsInstance = new Hls({
+          startLevel: 0,
+          capLevelToPlayerSize: true,
+          manifestLoadingTimeOut: 4500,
+          levelLoadingTimeOut: 4500
+        });
+        hlsInstance.loadSource(canal.url);
+        hlsInstance.attachMedia(videoEl);
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED, function() {
+          hlsInstance.currentLevel = 0;
+          videoEl.play();
+        });
+        hlsInstance.on(Hls.Events.ERROR, function(event, data) {
+          if (data && data.fatal) {
+            manejarFalloDeSenal();
+          }
+        });
+      } else {
+        manejarFalloDeSenal();
+      }
+    }
+
+    videoEl.addEventListener("playing", function() {
+      if (zappingTimer) clearTimeout(zappingTimer);
+      zappingActivo = false;
+      ocultarEstatica();
+    });
+
+    videoEl.addEventListener("error", function() {
+      manejarFalloDeSenal();
+    });
+
+    function cambiarCanalManual(delta) {
+      if (!encendido) return;
+      zappingActivo = false;
+      indiceActual = (indiceActual + delta + CANALES.length) % CANALES.length;
+      sintonizar(indiceActual);
+    }
+
+    function iniciarZapping() {
+      if (!encendido) return;
+      zappingActivo = true;
+      indiceActual = (indiceActual + 1) % CANALES.length;
+      sintonizar(indiceActual);
+    }
+
+    function sintonizarPorNumero(numStr) {
+      zappingActivo = false;
+      var i;
+      for (i = 0; i < CANALES.length; i++) {
+        if (CANALES[i].numero === numStr) {
+          indiceActual = i;
+          sintonizar(indiceActual);
+          return;
+        }
+      }
+      sintonizar(null, numStr);
+    }
+
+    function cargarListasExternas() {
+      var urlsExistentes = {};
+      var i;
+      for (i = 0; i < CANALES.length; i++) {
+        urlsExistentes[CANALES[i].url] = true;
+      }
+
+      function descargarLista(idx) {
+        if (idx >= LISTAS_EXTERNAS.length) return;
+        var item = LISTAS_EXTERNAS[idx];
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", item.url, true);
+        xhr.onreadystatechange = function() {
+          if (xhr.readyState === 4) {
+            if (xhr.status === 200 && xhr.responseText) {
+              var lineas = xhr.responseText.split(/\r?\n/);
+              var nombreTemp = "";
+              var j;
+              for (j = 0; j < lineas.length; j++) {
+                var linea = lineas[j].trim();
+                if (linea.indexOf("#EXTINF:") === 0) {
+                  var partes = linea.split(",");
+                  nombreTemp = partes.length > 1 ? partes[partes.length - 1].trim().toUpperCase() : "SEÑAL " + item.lang;
+                } else if (linea.indexOf("http") === 0 && linea.indexOf(".m3u8") !== -1) {
+                  if (!urlsExistentes[linea]) {
+                    urlsExistentes[linea] = true;
+                    CANALES.push({
+                      numero: formatearNumero(CANALES.length + 1),
+                      lang: item.lang,
+                      nombre: nombreTemp || ("SEÑAL " + item.lang),
+                      url: linea
+                    });
+                  }
+                  nombreTemp = "";
+                }
+              }
+            }
+            descargarLista(idx + 1);
+          }
+        };
+        xhr.send();
+      }
+
+      descargarLista(0);
+    }
+
+    function encenderTV() {
+      if (encendido) return;
+      document.getElementById("power-overlay").style.display = "none";
+      encendido = true;
+      sintonizar(indiceActual);
+      cargarListasExternas();
+    }
+
+    document.getElementById("power-btn").addEventListener("click", encenderTV);
+    document.getElementById("power-overlay").addEventListener("click", encenderTV);
+    document.getElementById("btn-ch-down").addEventListener("click", function(e) {
+      e.stopPropagation();
+      cambiarCanalManual(-1);
+    });
+    document.getElementById("btn-ch-up").addEventListener("click", function(e) {
+      e.stopPropagation();
+      cambiarCanalManual(1);
+    });
+    document.getElementById("btn-zapping").addEventListener("click", function(e) {
+      e.stopPropagation();
+      iniciarZapping();
+    });
+
+    // Gestos táctiles para móvil
+    var touchStartY = 0;
+    document.addEventListener("touchstart", function(e) {
+      if (e.touches && e.touches.length > 0) {
+        touchStartY = e.touches[0].clientY;
+      }
+    });
+    document.addEventListener("touchend", function(e) {
+      if (!encendido || !e.changedTouches || e.changedTouches.length === 0) return;
+      var diffY = touchStartY - e.changedTouches[0].clientY;
+      if (Math.abs(diffY) > 50) {
+        if (diffY > 0) cambiarCanalManual(1);
+        else cambiarCanalManual(-1);
+      }
+    });
+
+    // Registro de teclas en Samsung Smart TV
+    try {
+      if (window.tizen && tizen.tvinputdevice) {
+        var teclas = ["ChannelUp", "ChannelDown", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+        var k;
+        for (k = 0; k < teclas.length; k++) {
+          tizen.tvinputdevice.registerKey(teclas[k]);
+        }
+      }
+    } catch (err) {}
+
+    document.addEventListener("keydown", function(e) {
+      var code = e.keyCode;
+      if (!encendido) {
+        if (code === 13) encenderTV();
+        return;
+      }
+
+      if (code === 38 || code === 427 || code === 33) {
+        cambiarCanalManual(1);
+      } else if (code === 40 || code === 428 || code === 34) {
+        cambiarCanalManual(-1);
+      } else if (code === 39) {
+        iniciarZapping();
+      } else if (code >= 48 && code <= 57) {
+        var digito = String(code - 48);
+        bufferDigitos += digito;
+        var preview = bufferDigitos;
+        while (preview.length < 3) preview += "-";
+        mostrarOSD("CH " + preview, "SINTONIZANDO...");
+        if (digitoTimer) clearTimeout(digitoTimer);
+        if (bufferDigitos.length === 3) {
+          var destino = bufferDigitos;
+          bufferDigitos = "";
+          sintonizarPorNumero(destino);
+        } else {
+          digitoTimer = setTimeout(function() {
+            var destinoPad = formatearNumero(bufferDigitos);
+            bufferDigitos = "";
+            sintonizarPorNumero(destinoPad);
+          }, 1400);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
