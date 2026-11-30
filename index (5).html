@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>TV Cable</title>
+  <!-- Versión de HLS.js altamente compatible con navegadores antiguos y Smart TV Tizen -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.1.5/dist/hls.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      background-color: #000;
+      overflow: hidden;
+      font-family: 'Courier New', Courier, monospace;
+    }
+
+    #tv-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+
+    #hls-player {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #000;
+    }
+
+    /* Estática ligera por CSS/SVG sin sobrecargar CPU de Smart TV */
+    #static-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 10;
+      pointer-events: none;
+      background-color: #111;
+      background-image: repeating-radial-gradient(circle at 17% 32%, #fff 0, #000 0.00085px);
+      background-size: 120px 120px;
+      display: none;
+    }
+
+    #static-layer.active {
+      display: block;
+      animation: staticFlicker 0.12s infinite alternate;
+    }
+
+    @keyframes staticFlicker {
+      0% { background-position: 0 0; opacity: 0.85; }
+      50% { background-position: 40px -25px; opacity: 0.95; }
+      100% { background-position: -30px 50px; opacity: 0.85; }
+    }
+
+    #no-signal-msg {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 12;
+      color: #00ff41;
+      font-size: 28px;
+      font-weight: bold;
+      letter-spacing: 3px;
+      text-shadow: 2px 2px 0 #000;
+      background: rgba(0, 0, 0, 0.8);
+      padding: 12px 24px;
+      border: 2px solid #00ff41;
+      display: none;
+      pointer-events: none;
+    }
+
+    #no-signal-msg.visible {
+      display: block;
+    }
+
+    /* Líneas CRT muy sutiles compatibles con TV */
+    #crt-lines {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 15;
+      pointer-events: none;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.2) 50%);
+      background-size: 100% 4px;
+    }
+
+    /* OSD Superior Derecho */
+    #osd-channel {
+      position: absolute;
+      top: 40px;
+      right: 50px;
+      z-index: 20;
+      color: #00ff41;
+      font-size: 38px;
+      font-weight: bold;
+      text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
+      letter-spacing: 2px;
+      pointer-events: none;
+      text-align: right;
+      display: none;
+    }
+
+    #osd-channel.visible {
+      display: block;
+    }
+
+    #osd-sub {
+      font-size: 18px;
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+
+    /* Botón de encendido enfocable con control remoto de TV */
+    #power-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: #050505;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #power-btn {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      border: 3px solid #00ff41;
+      background: #000;
+      color: #00ff41;
+      font-family: inherit;
+      font-size: 24px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #power-btn:focus, #power-btn:hover {
+      background: #00ff41;
+      color: #000;
+      outline: none;
+    }
+
+    /* Controles táctiles/puntero */
+    #touch-controls {
+      position: absolute;
+      bottom: 35px;
+      right: 40px;
+      z-index: 25;
+      display: none;
+    }
+
+    #touch-controls.visible {
+      display: block;
+    }
+
+    .tv-btn {
+      background: rgba(15, 15, 15, 0.9);
+      border: 2px solid #00ff41;
+      color: #00ff41;
+      padding: 16px 24px;
+      margin-left: 10px;
+      font-family: inherit;
+      font-size: 20px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .tv-btn:focus {
+      background: #00ff41;
+      color: #000;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="tv-screen">
+    <div id="power-overlay" onclick="encenderTV()">
+      <button id="power-btn" autofocus onclick="encenderTV()">ON</button>
+    </div>
+
+    <video id="hls-player" playsinline webkit-playsinline preload="auto"></video>
+
+    <div id="static-layer"></div>
+    <div id="no-signal-msg">SIN SEÑAL</div>
+    <div id="crt-lines"></div>
+
+    <div id="osd-channel">
+      <div id="osd-num">CH 001 [CL]</div>
+      <div id="osd-sub">CARGANDO...</div>
+    </div>
+
+    <div id="touch-controls">
+      <button class="tv-btn" onclick="cambiarCanal(-1)">CH -</button>
+      <button class="tv-btn" onclick="cambiarCanal(1)">CH +</button>
+    </div>
+  </div>
+
+  <script>
+    // Lista base inmediata en ES5 compatible con Samsung Tizen Browser
+    var CANALES = [
+      { numero: "001", lang: "CL", nombre: "CHILEVISION", url: "https://chv-cdn.janus.cl/playlist/stream.m3u8" },
+      { numero: "002", lang: "CL", nombre: "CHV NOTICIAS", url: "https://chvnoticias-cdn.janus.cl/playlist/stream.m3u8" },
+      { numero: "003", lang: "CL", nombre: "UCV TV", url: "https://unlimited1-cl-isp.dps.live/ucvtv2/ucvtv2.smil/playlist.m3u8" },
+      { numero: "004", lang: "CL", nombre: "24 HORAS TVN", url: "https://mdstrm.com/live-stream-playlist/57d1a22064f5d85712b20dab.m3u8" },
+      { numero: "005", lang: "CL", nombre: "MEGANOTICIAS", url: "https://mdstrm.com/live-stream-playlist/561430ae330428c223687e1e.m3u8" },
+      { numero: "006", lang: "CL", nombre: "TV+", url: "https://mdstrm.com/live-stream-playlist/5c0e8b19e4c87f3f2d3e6a59.m3u8" },
+      { numero: "007", lang: "CL", nombre: "T13 EN VIVO", url: "https://unlimited1-cl-isp.dps.live/t13/t13.smil/playlist.m3u8" },
+      { numero: "008", lang: "CL", nombre: "UCHILE TV", url: "https://unlimited1-cl-isp.dps.live/uchiletv/uchiletv.smil/playlist.m3u8" },
+      { numero: "009", lang: "CL", nombre: "BIO BIO TV", url: "https://unlimited1-cl-isp.dps.live/bbtv/bbtv.smil/playlist.m3u8" }
+    ];
+
+    var FUENTES_M3U = [
+      { lang: "CL", url: "https://iptv-org.github.io/iptv/countries/cl.m3u" },
+      { lang: "ES", url: "https://iptv-org.github.io/iptv/languages/spa.m3u" },
+      { lang: "EN", url: "https://iptv-org.github.io/iptv/languages/eng.m3u" },
+      { lang: "KR", url: "https://iptv-org.github.io/iptv/languages/kor.m3u" }
+    ];
+
+    var indiceActual = 0;
+    var encendido = false;
+    var hlsInstance = null;
+    var osdTimer = null;
+    var uiTimer = null;
+    var bufferDigitos = "";
+    var digitoTimer = null;
+    var urlsRegistradas = {};
+
+    for (var i = 0; i < CANALES.length; i++) {
+      urlsRegistradas[CANALES[i].url] = true;
+    }
+
+    function formatearNumero(n) {
+      var s = String(n);
+      while (s.length < 3) s = "0" + s;
+      return s;
+    }
+
+    // Descarga compatible con navegadores de Smart TV mediante XMLHttpRequest
+    function cargarListasM3U() {
+      var idxFuente = 0;
+      function siguienteFuente() {
+        if (idxFuente >= FUENTES_M3U.length) return;
+        var fuente = FUENTES_M3U[idxFuente++];
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", fuente.url, true);
+        xhr.onreadystatechange = function() {
+          if (xhr.readyState === 4) {
+            if (xhr.status === 200 && xhr.responseText) {
+              parsearM3U(xhr.responseText, fuente.lang);
+            }
+            siguienteFuente();
+          }
+        };
+        xhr.onerror = function() { siguienteFuente(); };
+        xhr.send();
+      }
+      siguienteFuente();
+    }
+
+    function parsearM3U(texto, lang) {
+      var lineas = texto.split("\n");
+      var nombreActual = "";
+      for (var i = 0; i < lineas.length; i++) {
+        var linea = lineas[i].replace(/^\s+|\s+$/g, "");
+        if (linea.indexOf("#EXTINF:") === 0) {
+          var partes = linea.split(",");
+          nombreActual = partes.length > 1 ? partes[partes.length - 1].replace(/\(.*?\)/g, "").toUpperCase() : "CANAL";
+        } else if (linea.indexOf("https://") === 0 && linea.indexOf(".m3u8") !== -1) {
+          if (!urlsRegistradas[linea] && CANALES.length < 600) {
+            urlsRegistradas[linea] = true;
+            CANALES.push({
+              numero: formatearNumero(CANALES.length + 1),
+              lang: lang,
+              nombre: nombreActual.substring(0, 22),
+              url: linea
+            });
+          }
+        }
+      }
+    }
+
+    function mostrarEstatica(estado, sinSenal) {
+      var staticEl = document.getElementById("static-layer");
+      var msgEl = document.getElementById("no-signal-msg");
+      if (estado) {
+        staticEl.className = "active";
+      } else {
+        staticEl.className = "";
+      }
+      msgEl.className = sinSenal ? "visible" : "";
+    }
+
+    function encenderTV() {
+      if (encendido) return;
+      document.getElementById("power-overlay").style.display = "none";
+      encendido = true;
+      cargarListasM3U();
+      sintonizar(indiceActual);
+    }
+
+    function sintonizar(indice, numeroSinSenal) {
+      var videoEl = document.getElementById("hls-player");
+      var canal = numeroSinSenal ? null : CANALES[indice];
+
+      mostrarOSDCanal(
+        numeroSinSenal ? numeroSinSenal : canal.numero,
+        numeroSinSenal ? "INT" : canal.lang,
+        numeroSinSenal ? "FRECUENCIA VACIA" : canal.nombre
+      );
+
+      mostrarEstatica(true, !!numeroSinSenal);
+
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+
+      videoEl.pause();
+      videoEl.removeAttribute("src");
+      videoEl.load();
+
+      if (numeroSinSenal) return;
+
+      // En Samsung Smart TV (Tizen), el reproductor nativo <video> maneja HLS mejor que MSE
+      var esTizen = navigator.userAgent.indexOf("Tizen") !== -1 || navigator.userAgent.indexOf("SMART-TV") !== -1;
+
+      if (esTizen || (videoEl.canPlayType("application/vnd.apple.mpegurl") && !Hls.isSupported())) {
+        videoEl.src = canal.url;
+        videoEl.onplaying = function() {
+          mostrarEstatica(false, false);
+        };
+        videoEl.onerror = function() {
+          mostrarEstatica(true, true);
+        };
+        var playPromise = videoEl.play();
+        if (playPromise && playPromise.catch) {
+          playPromise.catch(function() {
+            usarHlsJs(videoEl, canal.url);
+          });
+        }
+      } else if (Hls.isSupported()) {
+        usarHlsJs(videoEl, canal.url);
+      } else {
+        videoEl.src = canal.url;
+        videoEl.play();
+      }
+    }
+
+    function usarHlsJs(videoEl, url) {
+      hlsInstance = new Hls({
+        startLevel: 0,
+        capLevelToPlayerSize: true,
+        maxBufferLength: 10,
+        enableWorker: false
+      });
+
+      hlsInstance.loadSource(url);
+      hlsInstance.attachMedia(videoEl);
+
+      hlsInstance.on(Hls.Events.MANIFEST_PARSED, function() {
+        hlsInstance.currentLevel = 0;
+        var p = videoEl.play();
+        if (p && p.then) {
+          p.then(function() {
+            mostrarEstatica(false, false);
+          }).catch(function() {
+            mostrarEstatica(true, true);
+          });
+        } else {
+          mostrarEstatica(false, false);
+        }
+      });
+
+      hlsInstance.on(Hls.Events.ERROR, function(event, data) {
+        if (data.fatal) {
+          mostrarEstatica(true, true);
+        }
+      });
+    }
+
+    function cambiarCanal(delta) {
+      if (!encendido) return;
+      indiceActual = (indiceActual + delta + CANALES.length) % CANALES.length;
+      sintonizar(indiceActual, null);
+    }
+
+    function sintonizarPorNumero(numStr) {
+      var buscado = formatearNumero(parseInt(numStr, 10));
+      var idx = -1;
+      for (var i = 0; i < CANALES.length; i++) {
+        if (CANALES[i].numero === buscado) {
+          idx = i;
+          break;
+        }
+      }
+      if (idx !== -1) {
+        indiceActual = idx;
+        sintonizar(indiceActual, null);
+      } else {
+        sintonizar(null, buscado);
+      }
+    }
+
+    function mostrarOSDCanal(numTexto, langTexto, nombreTexto) {
+      var osd = document.getElementById("osd-channel");
+      document.getElementById("osd-num").textContent = "CH " + numTexto + " [" + langTexto + "]";
+      document.getElementById("osd-sub").textContent = nombreTexto;
+      osd.className = "visible";
+      clearTimeout(osdTimer);
+      osdTimer = setTimeout(function() {
+        osd.className = "";
+      }, 3500);
+    }
+
+    function revelarBotones() {
+      if (!encendido) return;
+      var ctrl = document.getElementById("touch-controls");
+      ctrl.className = "visible";
+      clearTimeout(uiTimer);
+      uiTimer = setTimeout(function() {
+        ctrl.className = "";
+      }, 4000);
+    }
+
+    // Gestos táctiles
+    var touchStartY = 0;
+    document.addEventListener("touchstart", function(e) {
+      touchStartY = e.changedTouches[0].screenY;
+      revelarBotones();
+    }, false);
+
+    document.addEventListener("touchend", function(e) {
+      if (!encendido) return;
+      var diffY = touchStartY - e.changedTouches[0].screenY;
+      if (Math.abs(diffY) > 45) {
+        cambiarCanal(diffY > 0 ? 1 : -1);
+      }
+    }, false);
+
+    document.addEventListener("mousemove", revelarBotones);
+
+    // Soporte completo para Control Remoto de Samsung Smart TV (Tizen) y teclado
+    document.addEventListener("keydown", function(e) {
+      var code = e.keyCode || e.which;
+
+      if (!encendido) {
+        // Enter (13) o OK en control remoto enciende la TV
+        if (code === 13) encenderTV();
+        return;
+      }
+
+      // Flecha Arriba (38) o Canal+ Samsung (427)
+      if (code === 38 || code === 427) {
+        e.preventDefault();
+        cambiarCanal(1);
+      }
+      // Flecha Abajo (40) o Canal- Samsung (428)
+      if (code === 40 || code === 428) {
+        e.preventDefault();
+        cambiarCanal(-1);
+      }
+
+      // Teclas numéricas 0-9 (48-57)
+      if (code >= 48 && code <= 57) {
+        var digito = String(code - 48);
+        bufferDigitos += digito;
+        var vis = bufferDigitos;
+        while (vis.length < 3) vis += "-";
+        mostrarOSDCanal(vis, "...", "SINTONIZANDO");
+        clearTimeout(digitoTimer);
+        if (bufferDigitos.length === 3) {
+          var destino = bufferDigitos;
+          bufferDigitos = "";
+          sintonizarPorNumero(destino);
+        } else {
+          digitoTimer = setTimeout(function() {
+            var destino = bufferDigitos;
+            bufferDigitos = "";
+            sintonizarPorNumero(destino);
+          }, 1500);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
