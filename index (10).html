@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>TV Cable</title>
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.1.5/dist/hls.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.1.5"></script>
   <style>
     * {
       margin: 0;
@@ -14,7 +14,7 @@
       user-select: none;
     }
 
-    html, body {
+    body, html {
       width: 100%;
       height: 100%;
       background-color: #000;
@@ -24,19 +24,19 @@
 
     #tv-screen {
       position: relative;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
       background: #000;
       overflow: hidden;
     }
 
-    #hls-player {
+    #video-player {
       position: absolute;
       top: 0;
       left: 0;
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: fill;
       background: #000;
     }
 
@@ -48,47 +48,28 @@
       width: 100%;
       height: 100%;
       z-index: 10;
-      pointer-events: none;
+      background-color: #161616;
+      background-image:
+        repeating-radial-gradient(circle at 17% 32%, #444 0, #111 2px, #666 4px),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.08) 0px, rgba(0,0,0,0.2) 2px);
+      background-size: 60px 60px, 100% 4px;
+      animation: staticNoise 0.14s steps(3) infinite;
       display: none;
-      background-color: #1a1a1a;
-      background-image: 
-        repeating-radial-gradient(circle at 17% 32%, #fff 0px, #000 1px, #555 2px, #000 3px),
-        repeating-linear-gradient(0deg, rgba(255,255,255,0.15) 0px, rgba(0,0,0,0.4) 2px);
-      background-size: 90px 90px, 100% 4px;
-      animation: staticShift 0.12s steps(2) infinite;
+      pointer-events: none;
     }
 
     #static-layer.active {
       display: block;
     }
 
-    @keyframes staticShift {
+    @keyframes staticNoise {
       0% { background-position: 0 0, 0 0; }
-      50% { background-position: 45px -30px, 0 2px; }
-      100% { background-position: -25px 40px, 0 0; }
+      33% { background-position: 25px -18px, 0 2px; }
+      66% { background-position: -19px 28px, 0 -1px; }
+      100% { background-position: 12px 14px, 0 0; }
     }
 
-    #no-signal-msg {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      color: #00ff41;
-      font-size: 28px;
-      font-weight: bold;
-      letter-spacing: 3px;
-      text-shadow: 2px 2px 0 #000;
-      background: rgba(0, 0, 0, 0.75);
-      padding: 12px 24px;
-      border: 2px solid #00ff41;
-      display: none;
-      z-index: 12;
-    }
-
-    #no-signal-msg.visible {
-      display: block;
-    }
-
+    /* Líneas de escaneo CRT */
     #crt-lines {
       position: absolute;
       top: 0;
@@ -98,17 +79,17 @@
       z-index: 15;
       pointer-events: none;
       background: linear-gradient(
-        rgba(18, 16, 16, 0) 50%, 
+        rgba(18, 16, 16, 0) 50%,
         rgba(0, 0, 0, 0.22) 50%
       );
       background-size: 100% 4px;
     }
 
-    /* OSD Superior Derecho */
+    /* Contenedor OSD Superior Derecho */
     #osd-container {
       position: absolute;
-      top: 40px;
-      right: 50px;
+      top: 4%;
+      right: 4%;
       z-index: 20;
       text-align: right;
       pointer-events: none;
@@ -116,9 +97,9 @@
 
     #osd-channel {
       color: #00ff41;
-      font-size: 38px;
+      font-size: 32px;
       font-weight: bold;
-      text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
+      text-shadow: 2px 2px 0px #000, -1px -1px 0px #000;
       letter-spacing: 2px;
       display: none;
     }
@@ -131,7 +112,7 @@
       color: #00ff41;
       font-size: 20px;
       font-weight: bold;
-      text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
+      text-shadow: 2px 2px 0px #000, -1px -1px 0px #000;
       letter-spacing: 1px;
       margin-top: 6px;
       text-transform: uppercase;
@@ -142,85 +123,84 @@
       display: block;
     }
 
-    #osd-zapping {
-      color: #ffdd00;
-      font-size: 16px;
+    #no-signal-text {
+      position: absolute;
+      top: 46%;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      z-index: 18;
+      color: #00ff41;
+      font-size: 24px;
       font-weight: bold;
-      text-shadow: 1px 1px 0 #000;
-      margin-top: 6px;
+      letter-spacing: 3px;
+      text-shadow: 2px 2px 0px #000;
       display: none;
+      pointer-events: none;
     }
 
-    #osd-zapping.visible {
+    #no-signal-text.visible {
       display: block;
     }
 
-    /* Pantalla de encendido */
+    /* Pantalla inicial ON */
     #power-overlay {
       position: absolute;
       top: 0;
       left: 0;
       width: 100%;
       height: 100%;
-      z-index: 40;
+      z-index: 30;
       background: #050505;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      text-align: center;
     }
 
     #power-btn {
-      width: 110px;
-      height: 110px;
+      position: relative;
+      top: 44%;
+      width: 88px;
+      height: 88px;
       border-radius: 50%;
       border: 3px solid #00ff41;
       background: #000;
       color: #00ff41;
       font-family: inherit;
-      font-size: 24px;
+      font-size: 20px;
       font-weight: bold;
-      letter-spacing: 2px;
+      letter-spacing: 1px;
       cursor: pointer;
+    }
+
+    #power-btn:focus {
+      background: #003311;
       outline: none;
     }
 
-    #power-btn:focus, #power-btn:hover {
-      background: #00ff41;
-      color: #000;
-    }
-
-    /* Controles permanentes en esquina inferior derecha */
+    /* Controles siempre visibles */
     #minimal-controls {
       position: absolute;
-      bottom: 30px;
-      right: 30px;
-      z-index: 30;
-      display: flex;
-      gap: 10px;
-      opacity: 1;
+      bottom: 4%;
+      right: 4%;
+      z-index: 25;
+      display: block;
     }
 
     .tv-btn {
-      background: rgba(10, 10, 10, 0.85);
-      border: 2px solid #555;
-      color: #eee;
+      background: rgba(15, 15, 15, 0.88);
+      border: 2px solid #666;
+      color: #fff;
       padding: 14px 18px;
+      margin-left: 8px;
       font-family: inherit;
-      font-size: 18px;
+      font-size: 16px;
       font-weight: bold;
       cursor: pointer;
+    }
+
+    .tv-btn:hover, .tv-btn:focus {
+      border-color: #00ff41;
+      color: #00ff41;
       outline: none;
-    }
-
-    .tv-btn:hover, .tv-btn:focus, .tv-btn:active {
-      border-color: #00ff41;
-      color: #00ff41;
-      background: rgba(0, 40, 10, 0.9);
-    }
-
-    #btn-zapping {
-      border-color: #00ff41;
-      color: #00ff41;
     }
   </style>
 </head>
@@ -228,39 +208,62 @@
 
   <div id="tv-screen">
     <div id="power-overlay">
-      <button id="power-btn" autofocus>ON</button>
+      <button id="power-btn">ON</button>
     </div>
 
-    <video id="hls-player" playsinline webkit-playsinline tabindex="-1"></video>
+    <video id="video-player" playsinline webkit-playsinline tabindex="-1"></video>
 
     <div id="static-layer"></div>
-    <div id="no-signal-msg">SIN SEÑAL</div>
     <div id="crt-lines"></div>
+    <div id="no-signal-text">SIN SEÑAL</div>
 
     <div id="osd-container">
-      <div id="osd-channel">CH 001 CL</div>
+      <div id="osd-channel">001 CL</div>
       <div id="osd-name">CHILEVISION</div>
-      <div id="osd-zapping">ZAPPING...</div>
     </div>
 
     <div id="minimal-controls">
-      <button class="tv-btn" id="btn-ch-down">CH -</button>
-      <button class="tv-btn" id="btn-ch-up">CH +</button>
-      <button class="tv-btn" id="btn-zapping">ZAPPING</button>
+      <button id="btn-ch-down" class="tv-btn">CH -</button>
+      <button id="btn-ch-up" class="tv-btn">CH +</button>
+      <button id="btn-zapping" class="tv-btn">ZAPPING</button>
+      <button id="btn-reload" class="tv-btn">RELOAD</button>
     </div>
   </div>
 
   <script>
     var CANALES = [
-      { numero: "001", lang: "CL", nombre: "CHILEVISION", url: "https://mdstrm.com/live-stream-playlist/57bf686a61ff39e1085d43e1.m3u8" },
-      { numero: "002", lang: "CL", nombre: "CHV NOTICIAS 24/7", url: "https://mdstrm.com/live-stream-playlist/5d4b0f3e78a6150753988f13.m3u8" },
-      { numero: "003", lang: "CL", nombre: "UCV TELEVISION", url: "https://unlimited1-cl-isp.dps.live/ucvtv2/ucvtv2.smil/playlist.m3u8" },
-      { numero: "004", lang: "CL", nombre: "24 HORAS TVN", url: "https://mdstrm.com/live-stream-playlist/57d1a22064f5d85712b20dab.m3u8" },
-      { numero: "005", lang: "CL", nombre: "MEGANOTICIAS AHORA", url: "https://mdstrm.com/live-stream-playlist/561430ae330428c223687e1e.m3u8" },
-      { numero: "006", lang: "CL", nombre: "TV+", url: "https://mdstrm.com/live-stream-playlist/5c0e8b19e4c87f3f2d3e6a59.m3u8" },
-      { numero: "007", lang: "CL", nombre: "T13 EN VIVO", url: "https://unlimited1-cl-isp.dps.live/t13/t13.smil/playlist.m3u8" },
-      { numero: "008", lang: "CL", nombre: "UCHILE TV", url: "https://unlimited1-cl-isp.dps.live/uchiletv/uchiletv.smil/playlist.m3u8" },
-      { numero: "009", lang: "CL", nombre: "BIO BIO TV", url: "https://unlimited1-cl-isp.dps.live/bbtv/bbtv.smil/playlist.m3u8" }
+      { numero: "001", nombre: "CHILEVISION", lang: "CL", url: "https://chv-live.ercdn.net/chv-live/chv-live.m3u8" },
+      { numero: "002", nombre: "CHV NOTICIAS", lang: "CL", url: "https://chv-live.ercdn.net/chv-noticias/chv-noticias.m3u8" },
+      { numero: "003", nombre: "UCV TV", lang: "CL", url: "https://unlimited1-cl-isp.dps.live/ucvtv2/ucvtv2.smil/playlist.m3u8" },
+      { numero: "004", nombre: "24 HORAS TVN", lang: "CL", url: "https://mdstrm.com/live-stream-playlist/57d1a22064f5d85712b20dab.m3u8" },
+      { numero: "005", nombre: "MEGANOTICIAS", lang: "CL", url: "https://mdstrm.com/live-stream-playlist/561430ae330428c223687e1e.m3u8" },
+      { numero: "006", nombre: "TV+", lang: "CL", url: "https://mdstrm.com/live-stream-playlist/5c0e8b19e4c87f3f2d3e6a59.m3u8" },
+      { numero: "007", nombre: "T13 EN VIVO", lang: "CL", url: "https://unlimited1-cl-isp.dps.live/t13/t13.smil/playlist.m3u8" },
+      { numero: "008", nombre: "UCHILE TV", lang: "CL", url: "https://unlimited1-cl-isp.dps.live/uchiletv/uchiletv.smil/playlist.m3u8" },
+      { numero: "009", nombre: "BIO BIO TV", lang: "CL", url: "https://unlimited1-cl-isp.dps.live/biobiotv/biobiotv.smil/playlist.m3u8" }
+    ];
+
+    var LISTAS_EXTERNAS = [
+      { lang: "CL", url: "https://iptv-org.github.io/iptv/countries/cl.m3u" },
+      { lang: "ES", url: "https://iptv-org.github.io/iptv/languages/spa.m3u" },
+      { lang: "EN", url: "https://iptv-org.github.io/iptv/languages/eng.m3u" },
+      { lang: "KR", url: "https://iptv-org.github.io/iptv/languages/kor.m3u" },
+      { lang: "INT", url: "https://iptv-org.github.io/iptv/categories/news.m3u" }
+    ];
+
+    // Palabras clave para filtrar canales religiosos en cualquier idioma
+    var PALABRAS_RELIGIOSAS = [
+      "3ABN", "EWTN", "TBN", "ENLACE", "BETHEL", "ESNE", "NUEVO TIEMPO",
+      "HOPE CHANNEL", "DAYSTAR", "GOD TV", "JESUS", "CRISTO", "CHRIST",
+      "IGLESIA", "CHURCH", "CATOLICA", "CATHOLIC", "CRISTIANA", "CHRISTIAN",
+      "EVANGELIO", "GOSPEL", "BIBLIA", "BIBLE", "FE TV", "MARIA VISION",
+      "TELEVIDA", "TELEAMIGA", "EL SEMBRADOR", "CRISTOVISION", "ALELUYA",
+      "HALLELUJAH", "SONLIFE", "INSPIRATION", "WORD NETWORK", "RELIGION",
+      "RELIGIOUS", "CBN", "700 CLUB", "CTS", "CBS CHRISTIAN", "GOOD TV",
+      "CGNTV", "FEBC", "ISLAM", "QURAN", "CORAN", "MEKKA", "MAKKAH",
+      "SUNNAH", "SHIA", "PEACE TV", "AL MANAR", "IQRA", "RESALAT",
+      "JEWISH", "JBS", "SHALOM", "KABBALAH", "HIDABROOT", "HINDU",
+      "AASTHA", "SANSKAR", "SATSANG", "DIVYA", "SHUBH", "BUDDHIST", "BLTV"
     ];
 
     var indiceActual = 0;
@@ -268,352 +271,359 @@
     var hlsInstance = null;
     var osdTimer = null;
     var nameDelayTimer = null;
-    var zappingActivo = false;
-    var zappingTimeout = null;
-    var zappingIntentos = 0;
+    var staticTimer = null;
+    var zappingTimer = null;
+    var modoZapping = false;
     var bufferDigitos = "";
     var digitoTimer = null;
+    var touchStartY = 0;
 
-    var esSmartTV = /Tizen|SMART-TV|Samsung|Web0S/i.test(navigator.userAgent);
-
-    var videoEl = document.getElementById("hls-player");
+    var videoEl = document.getElementById("video-player");
     var staticEl = document.getElementById("static-layer");
-    var noSignalEl = document.getElementById("no-signal-msg");
-    var osdChannelEl = document.getElementById("osd-channel");
+    var noSignalEl = document.getElementById("no-signal-text");
+    var osdEl = document.getElementById("osd-channel");
     var osdNameEl = document.getElementById("osd-name");
-    var osdZappingEl = document.getElementById("osd-zapping");
 
-    function formatearNumero(n) {
-      var s = String(n);
-      while (s.length < 3) s = "0" + s;
-      return s;
+    function esCanalReligioso(texto) {
+      if (!texto) return false;
+      var upper = texto.toUpperCase();
+      for (var i = 0; i < PALABRAS_RELIGIOSAS.length; i++) {
+        if (upper.indexOf(PALABRAS_RELIGIOSAS[i]) !== -1) {
+          return true;
+        }
+      }
+      return false;
     }
 
     function registrarTeclasSamsung() {
       try {
-        if (window.tizen && tizen.tvinputdevice) {
-          var teclas = ["ChannelUp", "ChannelDown", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+        if (typeof tizen !== "undefined" && tizen.tvinputdevice) {
+          var teclas = ["ChannelUp", "ChannelDown", "VolumeUp", "VolumeDown", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
           for (var i = 0; i < teclas.length; i++) {
-            tizen.tvinputdevice.registerKey(teclas[i]);
+            try { tizen.tvinputdevice.registerKey(teclas[i]); } catch (e) {}
           }
         }
-      } catch (e) {}
+      } catch (err) {}
     }
 
-    function parsearM3U(texto, etiquetaIdioma) {
-      var lineas = texto.split(/\r?\n/);
-      var nombreTemp = "";
-      var urlsExistentes = {};
-      for (var k = 0; k < CANALES.length; k++) {
-        urlsExistentes[CANALES[k].url] = true;
-      }
+    function formatearNumero(num) {
+      var s = String(num);
+      while (s.length < 3) s = "0" + s;
+      return s;
+    }
 
-      for (var i = 0; i < lineas.length; i++) {
-        var linea = lineas[i].trim();
-        if (linea.indexOf("#EXTINF:") === 0) {
-          var partes = linea.split(",");
-          nombreTemp = partes.length > 1 ? partes[partes.length - 1].trim() : "CANAL " + etiquetaIdioma;
-          nombreTemp = nombreTemp.replace(/\(.*?\)|\[.*?\]/g, "").trim();
-          if (!nombreTemp) nombreTemp = "CANAL " + etiquetaIdioma;
-        } else if (linea.indexOf("http") === 0 && linea.indexOf(".m3u8") !== -1) {
-          if (!urlsExistentes[linea]) {
-            urlsExistentes[linea] = true;
-            var nuevoNum = formatearNumero(CANALES.length + 1);
-            CANALES.push({
-              numero: nuevoNum,
-              lang: etiquetaIdioma,
-              nombre: nombreTemp,
-              url: linea
-            });
-          }
-          nombreTemp = "";
-        }
-      }
+    function limpiarNombreCanal(rawName, numeroFallback) {
+      if (!rawName) return "CANAL " + numeroFallback;
+      var limpio = rawName.replace(/\(.*?\)/g, "").replace(/\[.*?\]/g, "").trim();
+      return limpio || ("CANAL " + numeroFallback);
     }
 
     function cargarListasExternas() {
-      var fuentes = [
-        { url: "https://iptv-org.github.io/iptv/countries/cl.m3u", lang: "CL" },
-        { url: "https://iptv-org.github.io/iptv/languages/spa.m3u", lang: "ES" },
-        { url: "https://iptv-org.github.io/iptv/languages/eng.m3u", lang: "EN" },
-        { url: "https://iptv-org.github.io/iptv/languages/kor.m3u", lang: "KR" }
-      ];
+      var urlsVistas = {};
+      for (var i = 0; i < CANALES.length; i++) {
+        urlsVistas[CANALES[i].url] = true;
+      }
 
-      function descargarSiguiente(idx) {
-        if (idx >= fuentes.length) return;
+      var idxLista = 0;
+      function siguienteLista() {
+        if (idxLista >= LISTAS_EXTERNAS.length) return;
+        var item = LISTAS_EXTERNAS[idxLista];
+        idxLista++;
+
         var xhr = new XMLHttpRequest();
-        xhr.open("GET", fuentes[idx].url, true);
-        xhr.onreadystatechange = function() {
+        xhr.open("GET", item.url, true);
+        xhr.onreadystatechange = function () {
           if (xhr.readyState === 4) {
             if (xhr.status === 200 && xhr.responseText) {
-              parsearM3U(xhr.responseText, fuentes[idx].lang);
+              var lineas = xhr.responseText.split("\n");
+              var nombreActual = "";
+              var metaActual = "";
+              for (var j = 0; j < lineas.length; j++) {
+                var l = lineas[j].replace(/\r/g, "").trim();
+                if (!l) continue;
+                if (l.indexOf("#EXTINF:") === 0) {
+                  metaActual = l;
+                  var posComa = l.lastIndexOf(",");
+                  if (posComa !== -1) {
+                    nombreActual = l.substring(posComa + 1).trim();
+                  }
+                } else if (l.indexOf("https://") === 0 && !urlsVistas[l]) {
+                  // Filtrar si la línea de metadatos o el nombre indica canal religioso
+                  if (!esCanalReligioso(nombreActual) && !esCanalReligioso(metaActual)) {
+                    urlsVistas[l] = true;
+                    var numStr = formatearNumero(CANALES.length + 1);
+                    CANALES.push({
+                      numero: numStr,
+                      nombre: limpiarNombreCanal(nombreActual, numStr),
+                      lang: item.lang,
+                      url: l
+                    });
+                  }
+                  nombreActual = "";
+                  metaActual = "";
+                } else if (l.indexOf("http://") === 0) {
+                  nombreActual = "";
+                  metaActual = "";
+                }
+              }
             }
-            descargarSiguiente(idx + 1);
+            siguienteLista();
           }
         };
         xhr.send();
       }
-      descargarSiguiente(0);
+      siguienteLista();
     }
 
-    function mostrarOSDNumero(numStr, langStr) {
-      osdChannelEl.textContent = "CH " + numStr + (langStr ? " " + langStr : "");
-      osdChannelEl.className = "visible";
-      clearTimeout(osdTimer);
-      osdTimer = setTimeout(function() {
-        osdChannelEl.className = "";
-      }, 4500);
-    }
-
-    function ocultarNombreCanal() {
+    function activarEstatica(fijaSinSenal) {
+      clearTimeout(staticTimer);
       clearTimeout(nameDelayTimer);
       osdNameEl.className = "";
-    }
-
-    function programarNombreFijo(nombreCanal) {
-      clearTimeout(nameDelayTimer);
-      osdNameEl.className = "";
-      nameDelayTimer = setTimeout(function() {
-        osdNameEl.textContent = nombreCanal || "SIN NOMBRE";
-        osdNameEl.className = "visible";
-      }, 1000);
-    }
-
-    function mostrarEstatica(mostrarAvisoSinSenal) {
       staticEl.className = "active";
-      if (mostrarAvisoSinSenal) {
+      if (fijaSinSenal) {
         noSignalEl.className = "visible";
       } else {
         noSignalEl.className = "";
+        staticTimer = setTimeout(function () {
+          staticEl.className = "";
+        }, 450);
       }
     }
 
-    function ocultarEstatica() {
-      staticEl.className = "";
-      noSignalEl.className = "";
-    }
-
-    function detenerZapping() {
-      zappingActivo = false;
-      zappingIntentos = 0;
-      clearTimeout(zappingTimeout);
-      osdZappingEl.className = "";
-    }
-
-    function manejarFalloSenal() {
-      if (zappingActivo) {
-        clearTimeout(zappingTimeout);
-        zappingIntentos++;
-        if (zappingIntentos >= CANALES.length) {
-          detenerZapping();
-          mostrarEstatica(true);
-          return;
-        }
-        indiceActual = (indiceActual + 1) % CANALES.length;
-        sintonizar(indiceActual);
-      } else {
-        mostrarEstatica(true);
-      }
-    }
-
-    function manejarSenalActiva() {
-      ocultarEstatica();
-      if (zappingActivo) {
-        detenerZapping();
-      }
-      var canalActual = CANALES[indiceActual];
-      if (canalActual) {
-        programarNombreFijo(canalActual.nombre);
-      }
+    function mostrarOSD(texto) {
+      osdEl.textContent = texto;
+      osdEl.className = "visible";
+      clearTimeout(osdTimer);
+      osdTimer = setTimeout(function () {
+        osdEl.className = "";
+      }, 4500);
     }
 
     function limpiarReproductor() {
-      clearTimeout(zappingTimeout);
-      ocultarNombreCanal();
+      clearTimeout(zappingTimer);
+      clearTimeout(nameDelayTimer);
       if (hlsInstance) {
         try { hlsInstance.destroy(); } catch (e) {}
         hlsInstance = null;
       }
-      videoEl.pause();
-      videoEl.removeAttribute("src");
-      videoEl.load();
+      try {
+        videoEl.pause();
+        videoEl.removeAttribute("src");
+        videoEl.load();
+      } catch (e) {}
     }
 
-    function sintonizar(indice, numeroSinSenal) {
+    function manejarFalloSenal() {
+      if (modoZapping) {
+        clearTimeout(zappingTimer);
+        indiceActual = (indiceActual + 1) % CANALES.length;
+        sintonizar(indiceActual, true);
+      } else {
+        activarEstatica(true);
+      }
+    }
+
+    function sintonizar(indice, desdeZapping) {
+      if (!desdeZapping) {
+        modoZapping = false;
+      }
+      var canal = CANALES[indice];
+      mostrarOSD(canal.numero + " " + canal.lang);
+      activarEstatica(false);
       limpiarReproductor();
 
-      if (numeroSinSenal) {
-        mostrarOSDNumero(numeroSinSenal, "");
-        mostrarEstatica(true);
-        detenerZapping();
-        return;
-      }
-
-      var canal = CANALES[indice];
-      mostrarOSDNumero(canal.numero, canal.lang);
-      mostrarEstatica(false);
-
-      if (zappingActivo) {
-        osdZappingEl.className = "visible";
-        zappingTimeout = setTimeout(function() {
-          manejarFalloSenal();
+      if (modoZapping) {
+        zappingTimer = setTimeout(function () {
+          if (modoZapping) {
+            manejarFalloSenal();
+          }
         }, 4500);
       }
 
-      if (esSmartTV || (videoEl.canPlayType("application/vnd.apple.mpegurl") && !window.Hls)) {
-        videoEl.src = canal.url;
-        var playPromise = videoEl.play();
-        if (playPromise && playPromise.catch) {
-          playPromise.catch(function() {
-            manejarFalloSenal();
-          });
-        }
-      } else if (window.Hls && Hls.isSupported()) {
+      var esSmartTV = /Tizen|SMART-TV|SmartTV|Web0S/i.test(navigator.userAgent);
+
+      if (!esSmartTV && typeof Hls !== "undefined" && Hls.isSupported()) {
         hlsInstance = new Hls({
           startLevel: 0,
+          autoStartLoad: true,
           capLevelToPlayerSize: true,
-          maxBufferLength: 10,
-          manifestLoadingTimeOut: 4000,
-          levelLoadingTimeOut: 4000
+          maxBufferLength: 8
         });
         hlsInstance.loadSource(canal.url);
         hlsInstance.attachMedia(videoEl);
-        hlsInstance.on(Hls.Events.MANIFEST_PARSED, function() {
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED, function () {
           hlsInstance.currentLevel = 0;
-          videoEl.play().catch(function() {
-            manejarFalloSenal();
-          });
+          var p = videoEl.play();
+          if (p && p.catch) p.catch(function () {});
         });
-        hlsInstance.on(Hls.Events.ERROR, function(event, data) {
+        hlsInstance.on(Hls.Events.ERROR, function (event, data) {
           if (data && data.fatal) {
             manejarFalloSenal();
           }
         });
       } else {
         videoEl.src = canal.url;
-        videoEl.play().catch(function() {
-          manejarFalloSenal();
-        });
+        var pNative = videoEl.play();
+        if (pNative && pNative.catch) {
+          pNative.catch(function () {
+            manejarFalloSenal();
+          });
+        }
       }
     }
 
-    videoEl.addEventListener("playing", function() {
-      manejarSenalActiva();
+    videoEl.addEventListener("playing", function () {
+      clearTimeout(zappingTimer);
+      clearTimeout(nameDelayTimer);
+      modoZapping = false;
+      staticEl.className = "";
+      noSignalEl.className = "";
+
+      var canalActivo = CANALES[indiceActual];
+      nameDelayTimer = setTimeout(function () {
+        osdNameEl.textContent = canalActivo.nombre;
+        osdNameEl.className = "visible";
+      }, 1000);
     });
 
-    videoEl.addEventListener("error", function() {
-      if (encendido) {
-        manejarFalloSenal();
-      }
+    videoEl.addEventListener("error", function () {
+      manejarFalloSenal();
     });
 
-    function cambiarCanalManual(delta) {
+    function cambiarCanal(delta) {
       if (!encendido) return;
-      detenerZapping();
+      modoZapping = false;
       indiceActual = (indiceActual + delta + CANALES.length) % CANALES.length;
-      sintonizar(indiceActual);
+      sintonizar(indiceActual, false);
     }
 
     function iniciarZapping() {
       if (!encendido) return;
-      zappingActivo = true;
-      zappingIntentos = 0;
+      modoZapping = true;
       indiceActual = (indiceActual + 1) % CANALES.length;
-      sintonizar(indiceActual);
+      sintonizar(indiceActual, true);
+    }
+
+    function recargarCanalActual() {
+      if (!encendido) return;
+      modoZapping = false;
+      sintonizar(indiceActual, false);
     }
 
     function sintonizarPorNumero(numStr) {
-      detenerZapping();
-      var idx = -1;
+      modoZapping = false;
+      var encontrado = -1;
       for (var i = 0; i < CANALES.length; i++) {
         if (CANALES[i].numero === numStr) {
-          idx = i;
+          encontrado = i;
           break;
         }
       }
-      if (idx !== -1) {
-        indiceActual = idx;
-        sintonizar(indiceActual);
+      if (encontrado !== -1) {
+        indiceActual = encontrado;
+        sintonizar(indiceActual, false);
       } else {
-        sintonizar(null, numStr);
+        mostrarOSD(numStr + " --");
+        limpiarReproductor();
+        activarEstatica(true);
       }
     }
 
     function encenderTV() {
       if (encendido) return;
-      encendido = true;
       document.getElementById("power-overlay").style.display = "none";
+      encendido = true;
       registrarTeclasSamsung();
       try {
         var el = document.documentElement;
         if (el.requestFullscreen) el.requestFullscreen();
         else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
       } catch (e) {}
-      sintonizar(indiceActual);
+
+      sintonizar(indiceActual, false);
       cargarListasExternas();
     }
 
-    // Eventos de botones
     document.getElementById("power-btn").addEventListener("click", encenderTV);
-    document.getElementById("btn-ch-down").addEventListener("click", function() { cambiarCanalManual(-1); });
-    document.getElementById("btn-ch-up").addEventListener("click", function() { cambiarCanalManual(1); });
-    document.getElementById("btn-zapping").addEventListener("click", iniciarZapping);
+    document.getElementById("power-overlay").addEventListener("click", encenderTV);
+    document.getElementById("btn-ch-down").addEventListener("click", function (e) {
+      e.stopPropagation();
+      cambiarCanal(-1);
+    });
+    document.getElementById("btn-ch-up").addEventListener("click", function (e) {
+      e.stopPropagation();
+      cambiarCanal(1);
+    });
+    document.getElementById("btn-zapping").addEventListener("click", function (e) {
+      e.stopPropagation();
+      iniciarZapping();
+    });
+    document.getElementById("btn-reload").addEventListener("click", function (e) {
+      e.stopPropagation();
+      recargarCanalActual();
+    });
 
-    // Gestos táctiles (Swipe en móviles)
-    var touchStartY = 0;
-    document.addEventListener("touchstart", function(e) {
-      if (e.touches && e.touches.length > 0) {
-        touchStartY = e.touches[0].clientY;
+    window.onload = function () {
+      var btn = document.getElementById("power-btn");
+      if (btn) btn.focus();
+    };
+
+    document.addEventListener("touchstart", function (e) {
+      if (!encendido || !e.touches || !e.touches.length) return;
+      touchStartY = e.touches[0].clientY;
+    }, false);
+
+    document.addEventListener("touchend", function (e) {
+      if (!encendido || !e.changedTouches || !e.changedTouches.length) return;
+      var deltaY = touchStartY - e.changedTouches[0].clientY;
+      if (Math.abs(deltaY) > 45) {
+        cambiarCanal(deltaY > 0 ? 1 : -1);
       }
-    }, { passive: true });
+    }, false);
 
-    document.addEventListener("touchend", function(e) {
-      if (!encendido || !e.changedTouches || e.changedTouches.length === 0) return;
-      var diffY = touchStartY - e.changedTouches[0].clientY;
-      if (Math.abs(diffY) > 50) {
-        if (diffY > 0) cambiarCanalManual(1);
-        else cambiarCanalManual(-1);
-      }
-    }, { passive: true });
-
-    // Teclado y Control Remoto Smart TV
-    document.addEventListener("keydown", function(e) {
+    document.addEventListener("keydown", function (e) {
       var code = e.keyCode || e.which;
       if (!encendido) {
-        if (code === 13) encenderTV();
+        if (code === 13 || code === 32) {
+          e.preventDefault();
+          encenderTV();
+        }
         return;
       }
 
       if (code === 38 || code === 427 || code === 33) {
         e.preventDefault();
-        cambiarCanalManual(1);
+        cambiarCanal(1);
       } else if (code === 40 || code === 428 || code === 34) {
         e.preventDefault();
-        cambiarCanalManual(-1);
+        cambiarCanal(-1);
       } else if (code === 39) {
         e.preventDefault();
         iniciarZapping();
+      } else if (code === 37) {
+        e.preventDefault();
+        recargarCanalActual();
       } else if (code >= 48 && code <= 57) {
         var digito = String(code - 48);
         bufferDigitos += digito;
-        var preview = bufferDigitos;
-        while (preview.length < 3) preview += "-";
-        ocultarNombreCanal();
-        mostrarOSDNumero(preview, "");
+        var vis = bufferDigitos;
+        while (vis.length < 3) vis += "-";
+        mostrarOSD(vis);
         clearTimeout(digitoTimer);
+
         if (bufferDigitos.length === 3) {
           var destino = bufferDigitos;
           bufferDigitos = "";
           sintonizarPorNumero(destino);
         } else {
-          digitoTimer = setTimeout(function() {
-            var destino = formatearNumero(bufferDigitos);
+          digitoTimer = setTimeout(function () {
+            var dest = formatearNumero(bufferDigitos);
             bufferDigitos = "";
-            sintonizarPorNumero(destino);
+            sintonizarPorNumero(dest);
           }, 1400);
         }
       }
-    });
+    }, false);
   </script>
 </body>
 </html>
